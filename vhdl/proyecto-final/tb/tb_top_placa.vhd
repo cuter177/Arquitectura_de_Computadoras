@@ -104,16 +104,6 @@ begin
         comprobar_display("1000000", "1000110");   -- 0, C
         report "tb_top_placa: shift-add en la placa, 4x3=12" severity note;
 
-        ------------------------------------------------------------------
-        -- Popcount 0xA5 = 4
-        ------------------------------------------------------------------
-        resetear;
-        sw <= "01" & x"A5";
-        pulsar_key0;
-        esperar_fin;
-        comprobar_display("1000000", "0011001");   -- 0, 4
-        report "tb_top_placa: popcount en la placa, A5->4" severity note;
-
         report "tb_top_placa: OK" severity note;
         wait;
     end process;

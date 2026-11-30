@@ -69,8 +69,6 @@ architecture tb of tb_control_gen is
     -- cero = '1' en todos los puntos de salto condicional
     constant SEQ_SHIFT_ADD : seq_t :=
         (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 20);
-    constant SEQ_POPCOUNT : seq_t :=
-        (32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 45, 48);
     constant SEQ_MOTOR : seq_t := (64, 65, 69);
 begin
     dut : control_gen port map (
@@ -123,15 +121,6 @@ begin
         comprobar_secuencia(SEQ_SHIFT_ADD);
         assert out_en = '1'
             report "control_gen: shift-add no habilitó la salida al fin"
-            severity failure;
-
-        ------------------------------------------------------------------
-        -- Programa 1: popcount
-        ------------------------------------------------------------------
-        reiniciar("01");
-        comprobar_secuencia(SEQ_POPCOUNT);
-        assert out_en = '1'
-            report "control_gen: popcount no habilitó la salida al fin"
             severity failure;
 
         ------------------------------------------------------------------

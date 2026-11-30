@@ -4,7 +4,6 @@
 -- Define el formato de la palabra de control (microinstrucción)
 -- y las tablas de los tres programas que ejecuta el motor genérico:
 --   modo 00 (base 0)   -> multiplicación shift-add
---   modo 01 (base 32)  -> popcount (conteo de unos de un byte)
 --   modo 10 (base 64)  -> motor paso a paso NEMA 17
 --
 -- El mismo tipo de microinstrucción alimenta hardware distinto:
@@ -147,30 +146,6 @@ package body microcodigo_pkg is
         19 => mk(wr_rf => '1', addr => "010", salta => '1', dir => 9),-- R2 <- B', ir a 9
         20 => mk(wr_acc => '1', sel_sup => "10", addr => "011",
                  out_en => '1', fin => '1'),                         -- Acc <- P (fin)
-        ------------------------------------------------------------------
-        -- Programa 1 (modo 01): popcount, pasos 32..48
-        -- R0 = 1, R1 = x, R3 = conteo. EXT1: paso 33 -> 1, paso 35 -> x.
-        ------------------------------------------------------------------
-        32 => mk(clr_acc => '1'),
-        33 => mk(wr_acc => '1'),                                     -- Acc <- 1 (EXT1)
-        34 => mk(wr_rf => '1', addr => "000"),                       -- R0 <- 1
-        35 => mk(wr_acc => '1'),                                     -- Acc <- x (EXT1)
-        36 => mk(wr_rf => '1', addr => "001"),                       -- R1 <- x
-        37 => mk(clr_acc => '1'),
-        38 => mk(wr_rf => '1', addr => "011"),                       -- R3 <- conteo = 0
-        39 => mk(wr_acc => '1', sel_sup => "10", addr => "001"),     -- Acc <- x
-        40 => mk(wr_acc => '1', sel_sup => "11", op_alu => "110",
-                 addr => "000", salto_si_cero => '1', dir_cero => 44),-- x & 1; si 0 -> 44
-        41 => mk(wr_acc => '1', sel_sup => "10", addr => "011"),     -- Acc <- conteo
-        42 => mk(wr_acc => '1', sel_sup => "11", op_alu => "011"),   -- Acc <- conteo + 1
-        43 => mk(wr_rf => '1', addr => "011"),                       -- R3 <- conteo
-        44 => mk(wr_acc => '1', sel_sup => "10", addr => "001"),     -- Acc <- x
-        45 => mk(wr_acc => '1', sel_sup => "11", op_alu => "000",
-                 sh => "10", salto_si_cero => '1', dir_cero => 48),  -- x >> 1; si 0 -> fin
-        46 => mk(wr_rf => '1', addr => "001", salta => '1', dir => 39),
-        47 => mk(salta => '1', dir => 39),                           -- (no alcanzado)
-        48 => mk(wr_acc => '1', sel_sup => "10", addr => "011",
-                 out_en => '1', fin => '1'),                         -- Acc <- conteo (fin)
         ------------------------------------------------------------------
         -- Programa 2 (modo 10): motor NEMA 17, pasos 64..69
         -- g_wr carga el número de pasos; cada g_en avanza una fase.
