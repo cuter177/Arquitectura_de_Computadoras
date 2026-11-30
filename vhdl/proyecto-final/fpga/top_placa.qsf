@@ -9,7 +9,7 @@
 # la «N» del pedido 5CSXFC6D6F31C6N es el sufijo libre de plomo).
 #
 # Pines: DE10-Standard User Manual (Terasic, 20-mar-2018),
-# Tablas 3-5 (relojes), 3-6 (SW), 3-7 (KEY), 3-8 (LEDR), 3-9 (HEX) y 3-11 (GPIO).
+# Tablas 3-5 (relojes), 3-6 (SW), 3-7 (KEY), 3-8 (LEDR) y 3-9 (HEX).
 # La tabla equivalente en texto está en vhdl/fpga-de10/README.md.
 # ============================================================
 
@@ -31,38 +31,17 @@ set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 # ------------------------------------------------------------
 # Fuentes VHDL (los testbenches no se sintetizan)
 # ------------------------------------------------------------
-set_global_assignment -name VHDL_FILE ../../fpga-de10/src/divisor.vhd
 set_global_assignment -name VHDL_FILE ../../fpga-de10/src/pulsador.vhd
 set_global_assignment -name VHDL_FILE ../../fpga-de10/src/hex7seg.vhd
 set_global_assignment -name VHDL_FILE ../src/microcodigo_pkg.vhd
 set_global_assignment -name VHDL_FILE ../src/control_gen.vhd
 set_global_assignment -name VHDL_FILE ../src/datapath3_rtl.vhd
-set_global_assignment -name VHDL_FILE ../src/motor_pasos.vhd
 set_global_assignment -name VHDL_FILE top_placa.vhd
 set_global_assignment -name SDC_FILE top_placa.sdc
 
 # ------------------------------------------------------------
 # Asignación de pines
 # ------------------------------------------------------------
-
-# ------------------------------------------------------------
-# GPIO_0 -> driver del motor NEMA 17 (Tabla 3-11 del manual)
-#   GPIO_0[0] STEP, GPIO_0[1] DIR, GPIO_0[2] EN,
-#   GPIO_0[3..5] MS1/MS2/MS3 (paso completo = 000)
-# ------------------------------------------------------------
-set_location_assignment PIN_W15 -to step_out
-set_location_assignment PIN_AK2 -to dir_out
-set_location_assignment PIN_Y16 -to en_out
-set_location_assignment PIN_AK3 -to ms_out[0]
-set_location_assignment PIN_AJ1 -to ms_out[1]
-set_location_assignment PIN_AJ2 -to ms_out[2]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to step_out
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to dir_out
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to en_out
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to ms_out[0]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to ms_out[1]
-set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to ms_out[2]
-
 # Reloj
 set_location_assignment PIN_AF14 -to clk
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to clk
@@ -77,7 +56,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to key[1]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to key[2]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to key[3]
 
-# Interruptores SW[9..0]: SW[9:8] modo, SW[7:0] operando
+# Interruptores SW[9..0]: SW[9:8] programa, SW[7:0] operando
 set_location_assignment PIN_AB30 -to sw[0]
 set_location_assignment PIN_Y27 -to sw[1]
 set_location_assignment PIN_AB28 -to sw[2]
@@ -99,7 +78,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to sw[7]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to sw[8]
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to sw[9]
 
-# LEDs LEDR: 1..0 modo, 3..2 estado, 4 cero, 5 fin, 6 ocupado, 7 espera B, 8 out_en, 9 apagado
+# LEDs LEDR: 1..0 modo, 3..2 estado, 4 cero, 5 fin, 6 ocupado, 7 espera B, 8 y 9 apagados
 set_location_assignment PIN_AA24 -to ledr[0]
 set_location_assignment PIN_AB23 -to ledr[1]
 set_location_assignment PIN_AC23 -to ledr[2]

@@ -24,6 +24,7 @@ architecture tb of tb_control_gen is
             rst     : in  std_logic;
             enable  : in  std_logic;
             cero    : in  std_logic;
+            borrow  : in  std_logic;
             modo    : in  std_logic_vector(1 downto 0);
             sel_sup : out std_logic_vector(1 downto 0);
             wr_acc  : out std_logic;
@@ -47,6 +48,7 @@ architecture tb of tb_control_gen is
     signal rst     : std_logic := '1';
     signal enable  : std_logic := '1';
     signal cero    : std_logic := '1';
+    signal borrow  : std_logic := '0';
     signal modo    : std_logic_vector(1 downto 0) := "00";
     signal sel_sup : std_logic_vector(1 downto 0);
     signal wr_acc  : std_logic;
@@ -69,12 +71,13 @@ architecture tb of tb_control_gen is
     -- cero = '1' en todos los puntos de salto condicional
     constant SEQ_SHIFT_ADD : seq_t :=
         (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 20);
-    constant SEQ_POPCOUNT : seq_t :=
-        (32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 45, 48);
-    constant SEQ_MOTOR : seq_t := (64, 65, 69);
+    constant SEQ_DIVISION : seq_t :=
+        (32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 48);
+    constant SEQ_DIV_CERO : seq_t := (32, 33, 34, 35, 36, 37, 38, 39, 48);
 begin
     dut : control_gen port map (
-        clk => clk, rst => rst, enable => enable, cero => cero, modo => modo,
+        clk => clk, rst => rst, enable => enable, cero => cero, borrow => borrow,
+        modo => modo,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu,
         sel_inf => sel_inf, sh => sh, out_en => out_en,
@@ -126,51 +129,39 @@ begin
             severity failure;
 
         ------------------------------------------------------------------
-        -- Programa 1: popcount
+        -- Programa 1: división (borrow = '1' corta en 41, cero = '1' en 39)
         ------------------------------------------------------------------
+        cero   <= '0';
+        borrow <= '1';
         reiniciar("01");
-        comprobar_secuencia(SEQ_POPCOUNT);
+        comprobar_secuencia(SEQ_DIVISION);
         assert out_en = '1'
-            report "control_gen: popcount no habilitó la salida al fin"
+            report "control_gen: división no habilitó la salida al fin"
             severity failure;
 
-        ------------------------------------------------------------------
-        -- Programa 2: motor NEMA 17 (cero = '1' corta en el primer paso)
-        ------------------------------------------------------------------
-        reiniciar("10");
-        assert g_wr = '1'
-            report "control_gen: el paso 64 debe cargar los pasos (g_wr)"
-            severity failure;
-        comprobar_secuencia(SEQ_MOTOR);
+        -- Divisor cero: 0 - D da cero en el paso 39 y termina en 48
+        cero   <= '1';
+        borrow <= '0';
+        reiniciar("01");
+        comprobar_secuencia(SEQ_DIV_CERO);
 
-        reiniciar("10");
-        assert to_integer(unsigned(paso)) = 64
-            report "control_gen: base del motor incorrecta" severity failure;
-        tick;                                    -- 64 -> 65
-        assert to_integer(unsigned(paso)) = 65
-            report "control_gen: primera fase incorrecta" severity failure;
-        assert g_en = '1' and g_dato = x"00"
-            report "control_gen: fase 0 no generada" severity failure;
-        cero <= '0';
-        tick;                                    -- 65 -> 66
-        assert to_integer(unsigned(paso)) = 66 and g_dato = x"01"
-            report "control_gen: fase 1 no generada" severity failure;
-        tick;                                    -- 66 -> 67
-        assert to_integer(unsigned(paso)) = 67 and g_dato = x"02"
-            report "control_gen: fase 2 no generada" severity failure;
-        tick;                                    -- 67 -> 68
-        assert to_integer(unsigned(paso)) = 68 and g_dato = x"03"
-            report "control_gen: fase 3 no generada" severity failure;
-        tick;                                    -- 68 -> 65 (bucle)
-        assert to_integer(unsigned(paso)) = 65
-            report "control_gen: el motor no repitió la secuencia" severity failure;
+        -- Sin borrow en 41, el microcódigo continúa a 42 (incrementa Q)
+        cero   <= '0';
+        borrow <= '0';
+        reiniciar("01");
+        for i in 0 to 9 loop
+            tick;                                -- 32 -> ... -> 42
+        end loop;
+        assert to_integer(unsigned(paso)) = 42
+            report "control_gen: sin borrow debía continuar en 42"
+            severity failure;
 
         ------------------------------------------------------------------
         -- enable = '0' debe mantener el paso
         ------------------------------------------------------------------
         enable <= '0';
         tick;
-        assert to_integer(unsigned(paso)) = 65
+        assert to_integer(unsigned(paso)) = 42
             report "control_gen: avanzó con enable = '0'" severity failure;
         assert ciclos /= x"0000"
             report "control_gen: contador de ciclos no avanzó" severity failure;

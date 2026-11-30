@@ -1,6 +1,6 @@
 % ============================================================
 % Proyecto final — Implementación de alto nivel del Datapath 3
-% con unidad de control genérica y motor NEMA 17 en FPGA
+% con unidad de control genérica: multiplicación y división en FPGA
 %
 % Compilar SIEMPRE con:
 %   ../../scripts/latexbuild main.tex
@@ -32,7 +32,7 @@
 \begin{document}
 
 \title{Implementación de Alto Nivel del Datapath 3 con Unidad de Control
-Genérica y Control de un Motor NEMA 17 en {FPGA}}
+Genérica: Multiplicación y División en {FPGA}}
 
 \author{Aldo Mauricio Villegas Peralta$^{1}$,%
 \and Uriel Lemus Pérez$^{1}$,%
@@ -51,15 +51,15 @@ Benemérita Universidad Autónoma de Puebla, Puebla, México\\
 Resumen. Se presenta una implementación de nivel RTL del Datapath 3 gobernada
 por una unidad de control microprogramada parametrizable: la ROM de
 microinstrucciones se pasa como parámetro genérico, de modo que el mismo motor
-ejecuta programas distintos sobre hardware distinto. Se validan tres
-programas en GHDL: multiplicación \emph{shift--add}, conteo de unos (popcount) y
-secuenciación de un motor paso a paso NEMA~17 (Steren MOT-200), con salidas
-STEP/DIR por GPIO. Los seis bancos de prueba autochequeados pasan y el
-envoltorio de la DE10-Standard se verifica desde sus controles reales.
+ejecuta distintos algoritmos. Se validan dos programas en GHDL: multiplicación
+\emph{shift--add} y división entera con cociente y residuo, ambos sobre el
+mismo camino de datos y con resultados visibles en la DE10-Standard. Los cinco
+bancos autochequeados pasan y el envoltorio se verifica desde sus controles
+reales. Se documentan palabras de control, señales, estados y mapeo.
 \end{abstract}
 
 \noindent\textbf{Palabras Clave:} Datapath, Control microprogramado, VHDL,
-FPGA, Motor paso a paso.
+FPGA, División entera.
 
 % ============================================================
 \section{Introducción}
@@ -68,28 +68,28 @@ FPGA, Motor paso a paso.
 La separación entre camino de datos y unidad de control es uno de los pilares
 de la organización de computadoras: el primero ejecuta las microoperaciones y
 la segunda determina \emph{qué} microoperación se ejecuta en cada ciclo
-~\cite{stallings2016,patterson2017,patterson2021}. En trabajos previos de esta misma unidad se
-implementó el Datapath 3 de la asignatura de forma estructural, con una FSM cuyo
-programa era una ROM de microinstrucciones escrita explícitamente para cuatro
-algoritmos. El proyecto final plantea dar un paso más: mantener ese modelo de
-control, pero hacerlo \emph{genérico}, es decir, independiente del algoritmo y
-del periférico.
+~\cite{stallings2016,patterson2017,patterson2021}. En trabajos previos de esta
+misma unidad se implementó el Datapath 3 de la asignatura de forma estructural,
+con una FSM cuyo programa era una ROM de microinstrucciones escrita
+explícitamente para cuatro algoritmos. El proyecto final plantea dar un paso
+más: mantener ese modelo de control, pero hacerlo \emph{genérico}, es decir,
+independiente del algoritmo.
 
 La contribución es doble. Primero, el datapath se describe a nivel de
 transferencia de registros (RTL) en una sola arquitectura comportamental, en
-lugar de instanciar ocho componentes ~\cite{ashenden2008,brown2009}. Segundo,
-la unidad de control recibe la tabla de microcódigo como \texttt{generic}, con
-un formato de palabra que incluye campos genéricos admitidos por hardware
-ajeno al datapath. Con el mismo VHDL se demuestran tres programas y dos
-destinos: el datapath propiamente dicho y un motor NEMA~17 gobernado mediante
-un driver externo.
+lugar de instanciar ocho componentes~\cite{ashenden2008,brown2009}. Segundo,
+la unidad de control recibe la tabla de microcódigo como \texttt{generic}, de
+manera que el mismo VHDL sirve para la multiplicación y para la división
+cambiando solo la ROM. Se conserva el multiplicador \emph{shift--add} y se
+sustituye el tercer programa por una división entera $A/B$ que entrega
+cociente $Q$ y residuo $R$.
 
 El resto del artículo está organizado así. La Sección~\ref{sec:diseno} describe
-la arquitectura, el formato de microinstrucción y las decisiones eléctricas del
-motor. La Sección~\ref{sec:propuesta} explica la metodología de verificación y
-el mapeo a la placa. La Sección~\ref{sec:simulaciones} muestra las ondas y la
-Sección~\ref{sec:resultados} analiza los resultados. Finalmente se presentan
-las conclusiones y el apéndice con el código VHDL completo.
+la arquitectura, el formato de microinstrucción, los módulos y las palabras de
+control. La Sección~\ref{sec:propuesta} explica la metodología de verificación,
+los estados y el mapeo a la placa. La Sección~\ref{sec:simulaciones} muestra las
+ondas y la Sección~\ref{sec:resultados} analiza los resultados. Finalmente se
+presentan las conclusiones y el apéndice con el código VHDL completo.
 
 % ============================================================
 \section{Diseño Teórico}
@@ -105,47 +105,46 @@ datapath original y es la que se conserva aquí. La diferencia es que la tabla
 ya no está escrita dentro de la entidad del control: reside en
 \texttt{microcodigo\_pkg.vhd} y se pasa al entity mediante un
 \texttt{generic} de tipo arreglo de registros, una construcción admitida por
-VHDL-2008 ~\cite{ieee1076-2008,ieee1076-2019,ashenden2008}. En consecuencia, el mismo
-\texttt{control\_gen} puede gobernar cualquier máquina que entienda su palabra
-de control; basta con proporcionar otra ROM.
+VHDL-2008~\cite{ieee1076-2008,ieee1076-2019,ashenden2008}. En consecuencia, el
+mismo \texttt{control\_gen} puede ejecutar cualquier programa que use su
+palabra de control; basta con proporcionar otra ROM.
 
 La palabra de microinstrucción tiene tres grupos de campos. Los campos de
 datapath (\texttt{sel\_sup}, \texttt{wr\_acc}, \texttt{clr\_acc},
 \texttt{addr}, \texttt{wr\_rf}, \texttt{op\_alu}, \texttt{sel\_inf},
 \texttt{sh}, \texttt{out\_en}) son idénticos a los de la asignatura. Los campos
-genéricos (\texttt{g\_dato}, \texttt{g\_wr}, \texttt{g\_en}) transportan un
-dato, un estroboscopio de carga y una habilitación de avance hacia el
-periférico activo. El tercer grupo controla el flujo: \texttt{salta},
-\texttt{salto\_si\_cero}, \texttt{dir}, \texttt{dir\_cero} y \texttt{fin}.
-La existencia de dos direcciones de salto (una para salto incondicional y otra
-para salto condicional) es una generalización respecto al control original,
-que solo tenía una.
+genéricos (\texttt{g\_dato}, \texttt{g\_wr}, \texttt{g\_en}) permanecen en el
+formato para conservar la generidad del motor, aunque en el proyecto final no
+se conecta ningún periférico externo. El tercer grupo controla el flujo:
+\texttt{salta}, \texttt{salto\_si\_cero}, \texttt{dir}, \texttt{dir\_cero},
+\texttt{salto\_si\_borrow}, \texttt{dir\_borrow} y \texttt{fin}. Las dos
+direcciones condicionales (por cero y por préstamo) son una generalización
+respecto al control original, que solo tenía una.
 
 El secuenciador es deliberadamente simple: en cada flanco de subida, con
 \texttt{enable='1'}, ejecuta la palabra apuntada por \texttt{paso} y calcula el
-siguiente valor del contador. Si la palabra tiene \texttt{fin='1'} el
-contador se detiene, conservando la última microinstrucción en las salidas; por
-eso los bancos de prueba dan un ciclo adicional para que el registro de
-destino capture el resultado. Esta forma de describir el control es equivalente
-a una FSM de estado = micropaso, pero con el programa como dato
-~\cite{wakerly2017,mano2002}.
+siguiente valor del contador. Si la palabra tiene \texttt{fin='1'} el contador
+se detiene, conservando la última microinstrucción en las salidas; por eso los
+bancos de prueba dan un ciclo adicional para que el registro de destino capture
+el resultado. Esta forma de describir el control es equivalente a una FSM de
+estado = micropaso, pero con el programa como dato~\cite{wakerly2017,mano2002}.
 
 \subsection{Datapath 3 a nivel RTL}
 
-El módulo \texttt{datapath3\_rtl} mantiene los mismos recursos que el
-diagrama de la asignatura: acumulador de 8 bits, banco de 8 registros de 8
-bits con un solo puerto de dirección, ALU de ocho operaciones sobre bytes sin
-signo (pasar, sumar, restar, incrementar, decrementar, OR, AND y NOT),
-multiplexores superior e inferior, desplazador de un bit y detector de cero
+El módulo \texttt{datapath3\_rtl} mantiene los mismos recursos que el diagrama
+de la asignatura: acumulador de 8 bits, banco de 8 registros de 8 bits con un
+solo puerto de dirección, ALU de ocho operaciones sobre bytes sin signo (pasar,
+sumar, restar, incrementar, decrementar, OR, AND y NOT), multiplexores superior
+e inferior, desplazador de un bit y detector de cero
 ~\cite{patterson2014,manokime2000}. Toda la lógica combinacional se calcula en
 un bloque y los registros se actualizan en un único proceso síncrono.
 
 El flag \texttt{cero} se toma de la salida del desplazador, es decir, del valor
-que se va a escribir en el acumulador. Esto permite que una microinstrucción
-calcule un valor y decida el salto en el mismo ciclo, sin etapas de espera.
-La ALU no expone acarreo, de modo que los desbordamientos son silenciosos y
-modulo 256; los vectores de prueba se eligen dentro de ese rango
-~\cite{hennessy2012}.
+que se va a escribir en el acumulador. Para la división se añade el flag
+\texttt{borrow}, que se activa cuando la operación seleccionada es la resta y
+$A < B$; es una extensión mínima, análoga a la del detector de cero, y permite
+comparar sin relojes ni estados adicionales~\cite{hennessy2012}. La ALU no
+expone acarreo, de modo que los desbordamientos son silenciosos y módulo 256.
 
 \subsection{Programa de multiplicación \emph{shift--add}}
 
@@ -155,39 +154,143 @@ algoritmo clásico de desplazamiento y adición
 porque el operando B de la ALU siempre sale del banco de registros), R1 para el
 multiplicando $A$, R2 para el multiplicador $B$ y R3 para el producto $P$. En
 cada iteración se calcula $B \wedge 1$; si es distinto de cero se acumula
-$P \leftarrow P + A$; después se desplaza $A$ a la izquierda y $B$ a la
-derecha. Cuando $B$ llega a cero, la última microinstrucción copia $P$ al
-acumulador y habilita el buffer de salida.
+$P \leftarrow P + A$; después se desplaza $A$ a la izquierda y $B$ a la derecha.
+Cuando $B$ llega a cero, la última microinstrucción copia $P$ al acumulador y
+habilita el buffer de salida.
 
-\subsection{Programa popcount}
+\subsection{Programa de división entera}
 
-El segundo programa cuenta los unos de un byte. Con la misma constante 1 en
-R0, repite $c \leftarrow c + (x \wedge 1)$ y $x \leftarrow x \gg 1$ hasta
-que $x$ sea cero. Es un ejemplo compacto de cómo los campos genéricos y la ALU
-lógica permiten explotar el desplazador, que en los cuatro experimentos
-originales solo trabajaba en modo ``pasar'' ~\cite{kleitz2012,pedroni2008}.
+El segundo programa calcula el cociente y el residuo de la división entera de
+dos bytes sin signo. La relación que debe cumplirse es
+\begin{equation}
+    A = Q \cdot B + R, \qquad 0 \le R < B .
+\end{equation}
+Se usan restas repetidas: R1 guarda el residuo $R$ (inicialmente $A$), R2 el
+divisor $D$ (inicialmente $B$) y R3 el cociente $Q$ (inicialmente cero). En cada
+iteración se calcula $T = R - D$ y se examina \texttt{borrow}:
+\begin{enumerate}
+    \item si $R < D$ (\texttt{borrow='1'}), la resta no se concreta y el
+          programa termina con $Q$ y el $R$ anterior;
+    \item si $R \ge D$, se escribe $R \leftarrow T$ y se incrementa $Q$.
+\end{enumerate}
+Antes del bucle se prueba $D = 0$ con $0 - D$ y el flag \texttt{cero}; en ese
+caso se termina con $Q=0$ y $R=A$, evitando un bucle infinito. El algoritmo,
+sus registros y su implementación en VHDL siguen las prácticas de diseño
+aritmético y síntesis descritas en~\cite{kleitz2012,pedroni2008}.
 
-\subsection{Motor paso a paso NEMA 17}
+\subsection{Palabras de control}
 
-El tercer programa no usa el datapath: gobierna el módulo
-\texttt{motor\_pasos}. El motor Steren MOT-200 es bipolar de dos fases, con
-ángulo de paso de $1.8^\circ$ (200 pasos por vuelta), 3.1~V nominales,
-1.7~A por fase y par de retención de 0.59~N\,m
-~\cite{steren2026}. El módulo mantiene un contador de pasos cargado desde
-\texttt{g\_dato} con \texttt{g\_wr}, avanza una fase con \texttt{g\_en} y
-genera el patrón de excitación de dos fases activas
-$0011 \rightarrow 0110 \rightarrow 1100 \rightarrow 1001$; el sentido invierte
-la secuencia. Un cambio de fase produce un pulso de un ciclo que se conecta a
-la entrada STEP del driver.
+La Tabla~\ref{tab:palabras} recoge las palabras de control utilizadas. La
+columna \emph{Salto} usa $c\!\rightarrow\!n$ para salto si \texttt{cero},
+$b\!\rightarrow\!n$ para salto si \texttt{borrow} y $\rightarrow\!n$ para salto
+incondicional. Las abreviaturas son SS=\texttt{sel\_sup}, WA=\texttt{wr\_acc},
+CA=\texttt{clr\_acc}, Dir=\texttt{addr}, WR=\texttt{wr\_rf},
+Op=\texttt{op\_alu}, SI=\texttt{sel\_inf}, Sh=\texttt{sh} y
+OE=\texttt{out\_en}. Un guion significa ``sin cambio''.
 
-La FPGA solo suministra señales lógicas de 3.3~V: STEP, DIR, ENABLE (activo a
-nivel bajo) y MS1--MS3. La corriente de 1.7~A por bobina la entrega un driver
-A4988/DRV8825 con fuente externa y masa común
-~\cite{a4988,terasic2018}. Para que las fases sean visibles a simple vista se
-usa el módulo \texttt{divisor} de la base común de la placa con un tick de
-100~Hz: una vuelta completa tarda aproximadamente dos segundos. El envoltorio
-además refleja las fases en LEDR[3:0], de modo que la demostración funciona
-también sin conectar el motor.
+\begin{table}[t]
+\centering
+\caption{Palabras de control de los dos programas.}
+\label{tab:palabras}
+\small
+\begin{tabular}{@{}r l cccc cccc l c@{}}
+\toprule
+Paso & Operación & SS & WA & CA & Dir & WR & Op & SI & Sh & OE & Salto/Fin \\
+\midrule
+\multicolumn{12}{@{}l}{\emph{Multiplicación (modo 00, base 0)}}\\
+0  & Acc$\leftarrow$0   & -- & -- & 1 & --  & -- & -- & -- & -- & -- & \\
+1  & Acc$\leftarrow$1   & -- & 1  & --& --  & -- & -- & -- & -- & -- & \\
+2  & R0$\leftarrow$Acc  & -- & -- & --& 000 & 1  & -- & -- & -- & -- & \\
+3  & Acc$\leftarrow$A   & -- & 1  & --& --  & -- & -- & -- & -- & -- & \\
+4  & R1$\leftarrow$Acc  & -- & -- & --& 001 & 1  & -- & -- & -- & -- & \\
+5  & Acc$\leftarrow$B   & -- & 1  & --& --  & -- & -- & -- & -- & -- & \\
+6  & R2$\leftarrow$Acc  & -- & -- & --& 010 & 1  & -- & -- & -- & -- & \\
+7  & Acc$\leftarrow$0   & -- & -- & 1 & --  & -- & -- & -- & -- & -- & \\
+8  & R3$\leftarrow$0    & -- & -- & --& 011 & 1  & -- & -- & -- & -- & \\
+9  & Acc$\leftarrow$B   & 10 & 1  & --& 010 & -- & -- & -- & -- & -- & \\
+10 & Acc$\leftarrow$B$\wedge$1 & 11 & 1 & --& 000 & -- & 110 & 0 & 00 & -- & $c\!\rightarrow\!14$ \\
+11 & Acc$\leftarrow$P   & 10 & 1  & --& 011 & -- & -- & -- & -- & -- & \\
+12 & Acc$\leftarrow$P+A & 11 & 1  & --& 001 & -- & 001 & 0 & 00 & -- & \\
+13 & R3$\leftarrow$Acc  & -- & -- & --& 011 & 1  & -- & -- & -- & -- & \\
+14 & Acc$\leftarrow$A   & 10 & 1  & --& 001 & -- & -- & -- & -- & -- & \\
+15 & Acc$\leftarrow$A$\ll$1 & 11 & 1 & --& -- & -- & 000 & 0 & 01 & -- & \\
+16 & R1$\leftarrow$Acc  & -- & -- & --& 001 & 1  & -- & -- & -- & -- & \\
+17 & Acc$\leftarrow$B   & 10 & 1  & --& 010 & -- & -- & -- & -- & -- & \\
+18 & Acc$\leftarrow$B$\gg$1 & 11 & 1 & --& -- & -- & 000 & 0 & 10 & -- & $c\!\rightarrow\!20$ \\
+19 & R2$\leftarrow$Acc  & -- & -- & --& 010 & 1  & -- & -- & -- & -- & $\rightarrow\!9$ \\
+20 & Acc$\leftarrow$P   & 10 & 1  & --& 011 & -- & -- & -- & -- & 1 & fin \\
+\midrule
+\multicolumn{12}{@{}l}{\emph{División (modo 01, base 32)}}\\
+32 & Acc$\leftarrow$0   & -- & -- & 1 & --  & -- & -- & -- & -- & -- & \\
+33 & Acc$\leftarrow$A   & -- & 1  & --& --  & -- & -- & -- & -- & -- & \\
+34 & R1$\leftarrow$A    & -- & -- & --& 001 & 1  & -- & -- & -- & -- & \\
+35 & Acc$\leftarrow$B   & -- & 1  & --& --  & -- & -- & -- & -- & -- & \\
+36 & R2$\leftarrow$B    & -- & -- & --& 010 & 1  & -- & -- & -- & -- & \\
+37 & Acc$\leftarrow$0   & -- & -- & 1 & --  & -- & -- & -- & -- & -- & \\
+38 & R3$\leftarrow$0    & -- & -- & --& 011 & 1  & -- & -- & -- & -- & \\
+39 & Acc$\leftarrow$0$-$D & 11 & 1 & --& 010 & -- & 010 & 0 & 00 & -- & $c\!\rightarrow\!48$ \\
+40 & Acc$\leftarrow$R   & 10 & 1  & --& 001 & -- & -- & -- & -- & -- & \\
+41 & Acc$\leftarrow$R$-$D & 11 & 1 & --& 010 & -- & 010 & 0 & 00 & -- & $b\!\rightarrow\!48$ \\
+42 & R1$\leftarrow$T    & -- & -- & --& 001 & 1  & -- & -- & -- & -- & \\
+43 & Acc$\leftarrow$Q   & 10 & 1  & --& 011 & -- & -- & -- & -- & -- & \\
+44 & Acc$\leftarrow$Q+1 & 11 & 1  & --& --  & -- & 011 & 0 & 00 & -- & \\
+45 & R3$\leftarrow$Acc  & -- & -- & --& 011 & 1  & -- & -- & -- & -- & $\rightarrow\!40$ \\
+48 & Acc$\leftarrow$Q   & 10 & 1  & --& 011 & -- & -- & -- & -- & 1 & fin \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Qué intercambian los módulos}
+
+La Tabla~\ref{tab:senales} enumera las señales que el control envía al camino
+de datos y las que recibe de él. Los campos genéricos de la microinstrucción
+no se conectan en esta versión, pero permanecen en el formato para permitir
+sustituir el periférico sin cambiar el motor de microcódigo.
+
+\begin{table}[t]
+\centering
+\caption{Señales entre la unidad de control y el datapath.}
+\label{tab:senales}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Señal & Ancho & Significado \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Control $\rightarrow$ datapath}}\\
+\texttt{sel\_sup} & 2 & fuente del acumulador: EXT1, 0, banco o desplazador \\
+\texttt{wr\_acc} / \texttt{clr\_acc} & 1 / 1 & carga / limpieza del acumulador \\
+\texttt{addr} & 3 & dirección de lectura y escritura del banco \\
+\texttt{wr\_rf} & 1 & escritura de $RF[addr]$ desde el acumulador \\
+\texttt{op\_alu} & 3 & una de las ocho operaciones de la ALU \\
+\texttt{sel\_inf} & 1 & entrada del desplazador: ALU o acumulador \\
+\texttt{sh} & 2 & pasar, desplazar izquierda, derecha lógico/aritmético \\
+\texttt{out\_en} & 1 & habilita el buffer de salida \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Datapath $\rightarrow$ control}}\\
+\texttt{cero} & 1 & el dato que se va a escribir es cero \\
+\texttt{borrow} & 1 en la resta & $A < B$, usado por la división \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Tabla~\ref{tab:modulos} resume la responsabilidad de cada módulo. El
+envoltorio \texttt{top\_placa} no forma parte del diseño sintetizable: solo
+cablea entradas, salidas y la FSM de captura.
+
+\begin{table}[t]
+\centering
+\caption{Responsabilidad de los módulos del proyecto final.}
+\label{tab:modulos}
+\begin{tabular}{@{}lp{9.5cm}@{}}
+\toprule
+Módulo & Qué hace \\
+\midrule
+\texttt{microcodigo\_pkg} & Define el tipo \texttt{micro\_inst\_t}, el constructor \texttt{mk} y las dos ROM de microinstrucciones. \\
+\texttt{control\_gen} & Registro \texttt{paso}, decodificación de la palabra activa y salto por \texttt{cero}, \texttt{borrow} o incondicional. \\
+\texttt{datapath3\_rtl} & Acumulador, banco $8\times8$, ALU, muxes, desplazador, detector de cero y flag \texttt{borrow}. \\
+\texttt{top\_placa} & FSM LISTO/ESPERA\_B/ARRANQUE/EJECUTANDO/CAPTURA/FIN, generación de EXT1 y mapeo a HEX y LEDR. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ============================================================
 \section{Propuesta Experimental}
@@ -198,24 +301,60 @@ La validación sigue el flujo del repositorio: los fuentes se analizan con
 \texttt{scripts/vhdl-sim proyecto-final $<$tb$>$}, que produce un VCD en
 \texttt{vhdl/proyecto-final/salidas/}. El estándar es VHDL-2008 con
 \texttt{--std=08}, y las herramientas son GHDL y GTKWave
-~\cite{ghdl-docs,gtkwave-docs}. Los seis bancos usan
+~\cite{ghdl-docs,gtkwave-docs}. Los cinco bancos usan
 \texttt{assert~...~severity~failure} y un \texttt{report~"OK"} final, por lo
-que el CI detecta cualquier desviación.
-
-Los bancos cubren cuatro niveles: (i) el secuenciador y sus saltos,
-(ii) el datapath RTL con microoperaciones individuales, (iii) cada programa
-integrando control y hardware, y (iv) el envoltorio de placa, accionado desde
-señales KEY/SW y verificado en los displays y en STEP/DIR. Para simular el
-motor en tiempo razonable se incrementa el parámetro \texttt{FREC\_MOTOR\_HZ}
-del envoltorio; en la placa se deja en 100~Hz.
+que el CI detecta cualquier desviación. Los bancos cubren cuatro niveles: el
+secuenciador, el datapath RTL, cada programa integrando control y camino de
+datos, y el envoltorio accionado desde KEY y SW.
 
 La síntesis y la programación se hacen con Quartus Prime Lite por interfaz
 gráfica, según la guía del equipo: doble clic en \texttt{top\_placa.qpf},
 \texttt{Ctrl+L} y \texttt{Tools $\rightarrow$ Programmer} con el archivo
-\texttt{.sof} ~\cite{terasic2018}. Los pines GPIO se asignan según la Tabla
-3--11 del manual de la DE10-Standard: GPIO\_0[0] = STEP (PIN\_W15),
-GPIO\_0[1] = DIR (PIN\_AK2), GPIO\_0[2] = EN (PIN\_Y16) y GPIO\_0[3--5] =
-MS1--MS3.
+\texttt{.sof}~\cite{terasic2018}. No hay periféricos externos: todas las
+señales relevantes se observan en los displays y LEDs de la placa.
+
+La Tabla~\ref{tab:estados} muestra los estados de la FSM del envoltorio y su
+codificación en \texttt{LEDR[3:2]}, que es donde se ve el avance de una
+operación. En \texttt{LISTO} y \texttt{ESPERA\_B} los switches se leen en cada
+flanco de KEY0; en los demás estados los operandos ya están latcheados.
+
+\begin{table}[t]
+\centering
+\caption{Estados del envoltorio de placa.}
+\label{tab:estados}
+\begin{tabular}{@{}llp{7cm}@{}}
+\toprule
+Estado & LEDR[3:2] & Acción \\
+\midrule
+LISTO      & 00 & Captura A con KEY0 y elección de programa \\
+ESPERA\_B  & 01 & Captura B con KEY0 \\
+ARRANQUE   & 10 & Un ciclo con reset para cargar la base de microcódigo \\
+EJECUTANDO & 10 & Avance del microciclo hasta \texttt{fin} \\
+CAPTURA    & 10 & Latcheo de resultado, residuo y flags \\
+FIN        & 11 & Resultado visible; KEY0 reinicia otra operación \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Tabla~\ref{tab:mapeo} indica dónde se lee cada dato. Durante la captura,
+HEX3:2 muestra B; al terminar una división muestra el residuo, de modo que en
+la placa se verifica directamente la identidad $A = Q\cdot B + R$.
+
+\begin{table}[t]
+\centering
+\caption{Mapeo de información en displays y LEDs.}
+\label{tab:mapeo}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Momento & HEX5:4 & HEX3:2 & HEX1:0 \\
+\midrule
+LISTO / ESPERA\_B & A & B (o 00) & -- \\
+FIN multiplicación & A & B & producto $P$ \\
+FIN división & A & residuo $R$ & cociente $Q$ \\
+\midrule
+\multicolumn{4}{@{}l}{LEDR[4] = \texttt{cero}; LEDR[8] = préstamo de la última resta; LEDR[5] = FIN.}
+\end{tabular}
+\end{table}
 
 % ============================================================
 \section{Simulaciones de VHDL}
@@ -234,32 +373,24 @@ direcciones del programa, los valores sucesivos del acumulador y cómo
   \label{fig:shift}
 \end{figure}
 
-La Figura~\ref{fig:pop} corresponde a popcount de $0xA5$. Cada iteración
-prueba el bit menos significativo con AND, incrementa el contador cuando el bit
-está a uno y desplaza el dato a la derecha. El resultado final es 4.
+La Figura~\ref{fig:div} corresponde a la división. En el primer bloque se ve
+la prueba $0-D$ en el paso 39 (con $D=3$ no hay salto por cero), la carga del
+residuo en R1 y las sucesivas restas con \texttt{borrow}; la última resta
+$3-5$ activa el préstamo y salta al paso 48, donde el acumulador queda con el
+cociente. \texttt{rf1\_q} muestra el residuo final.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.95\textwidth]{figuras/popcount.png}
-  \caption{Ondas del programa popcount sobre $0xA5$; el conteo termina en 4.}
-  \label{fig:pop}
-\end{figure}
-
-La Figura~\ref{fig:motor} muestra la secuencia de fases del NEMA 17 y el pulso
-STEP asociado a cada cambio. El contador \texttt{pasos\_rest} decrece una vez
-por microciclo de avance y el flag \texttt{cero} detiene el programa al
-agotarse los pasos.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.95\textwidth]{figuras/motor.png}
-  \caption{Secuencia de cuatro fases y pulsos STEP del motor paso a paso.}
-  \label{fig:motor}
+  \includegraphics[width=0.95\textwidth]{figuras/division.png}
+  \caption{Ondas del programa de división: cociente en \texttt{acc\_q} y
+  residuo en \texttt{rf1\_q}.}
+  \label{fig:div}
 \end{figure}
 
 La Figura~\ref{fig:top} presenta la simulación del envoltorio completo: la
-captura de operandos con KEY0, el paso a estado ocupado y la aparición del
-resultado en los displays junto con DIR y STEP.
+captura de A y B con KEY0, el paso a estado ocupado y la aparición del
+resultado en los displays, incluido el residuo en HEX3:2 y el préstamo en
+LEDR[8].
 
 \begin{figure}[t]
   \centering
@@ -274,13 +405,18 @@ resultado en los displays junto con DIR y STEP.
 
 \subsection{Verificación funcional}
 
-Los seis bancos de prueba terminan correctamente. El banco del secuenciador
-comprueba las tres secuencias de \texttt{paso}, incluidos los saltos
-condicionales, y verifica que \texttt{enable='0'} congela el contador. El banco
-del datapath valida carga, escritura y lectura del banco, las ocho operaciones
-de la ALU, los cuatro códigos del desplazador, el flag de cero y el buffer en
-alta impedancia. Los bancos de aplicación comprueban los resultados y los
-tiempos de ejecución.
+Los cinco bancos de prueba terminan correctamente. El banco del secuenciador
+comprueba las secuencias de \texttt{paso} de ambos programas, incluidos los
+saltos por cero y por préstamo, y verifica que \texttt{enable='0'} congela el
+contador. El banco del datapath valida carga, escritura y lectura del banco,
+las ocho operaciones de la ALU, los códigos del desplazador, los flags
+\texttt{cero} y \texttt{borrow} y el buffer en alta impedancia. Los bancos de
+aplicación comprueban resultados y tiempos de ejecución.
+
+La Tabla~\ref{tab:shift} resume los cinco vectores de multiplicación. El número
+de microciclos crece con el número de bits uno del multiplicador, porque cada
+bit a uno añade una adición; el caso $1\times255$ es el más largo con 96
+microciclos.
 
 \begin{table}[t]
 \centering
@@ -299,52 +435,27 @@ $1\times255$ & 255 & 96 \\
 \end{tabular}
 \end{table}
 
-La Tabla~\ref{tab:shift} resume los cinco vectores de multiplicación. El número
-de microciclos crece con el número de bits uno del multiplicador, porque cada
-bit a uno añade una adición; el caso $1\times255$ es el más largo con 96
-microciclos. La Tabla~\ref{tab:pop} recoge los seis vectores de popcount; de
-nuevo, el tiempo depende del número de unos y del número de desplazamientos
-necesarios hasta agotar el byte.
+\subsection{División}
+
+La Tabla~\ref{tab:div} recoge los seis vectores de división, incluidos el caso
+$A < B$ (cociente cero), el divisor cero y el peor caso $255/1$. En todos ellos
+se cumple $A = Q\cdot B + R$. El tiempo crece linealmente con el cociente,
+porque cada unidad de $Q$ requiere una resta y un incremento.
 
 \begin{table}[t]
 \centering
-\caption{Resultados del programa popcount.}
-\label{tab:pop}
-\begin{tabular}{@{}llr@{}}
+\caption{Resultados del programa de división entera.}
+\label{tab:div}
+\begin{tabular}{@{}lllr@{}}
 \toprule
-Entrada & Unos & Microciclos \\
+Entrada & $Q$ & $R$ & Microciclos \\
 \midrule
-0x00 & 0 & 11 \\
-0x01 & 1 & 14 \\
-0x80 & 1 & 49 \\
-0xA5 & 4 & 58 \\
-0xF0 & 4 & 58 \\
-0xFF & 8 & 70 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Motor NEMA 17}
-
-El banco \texttt{tb\_motor\_pasos} verifica la secuencia de fases en ambos
-sentidos, con 1, 4 y 8 pasos y con cero pasos. En todos los casos el contador
-termina en cero y el número de transiciones de fase coincide con el de pasos
-solicitados. El envoltorio genera exactamente cuatro pulsos STEP para una
-petición de cuatro pasos, con DIR igual al sentido elegido y ENABLE a nivel
-bajo. La Tabla~\ref{tab:motor} recoge la secuencia de excitación.
-
-\begin{table}[t]
-\centering
-\caption{Secuencia de fases de dos bobinas activas.}
-\label{tab:motor}
-\begin{tabular}{@{}ccccc@{}}
-\toprule
-Fase & Adelante & Atrás & Patrón & Ángulo \\
-\midrule
-0 & 0 & 3 & 0011 & $0^\circ$ \\
-1 & 1 & 2 & 0110 & $1.8^\circ$ \\
-2 & 2 & 1 & 1100 & $3.6^\circ$ \\
-3 & 3 & 0 & 1001 & $5.4^\circ$ \\
+$12/3$  & 4   & 0 & 34 \\
+$13/5$  & 2   & 3 & 22 \\
+$7/9$   & 0   & 7 & 10 \\
+$100/10$& 10  & 0 & 70 \\
+$5/0$   & 0   & 5 & 8 \\
+$255/1$ & 255 & 0 & 1540 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -352,32 +463,32 @@ Fase & Adelante & Atrás & Patrón & Ángulo \\
 \subsection{Discusión}
 
 Los resultados confirman que la generidad del control no cuesta funcionalidad:
-un mismo \texttt{control\_gen} ejecuta dos programas sobre el datapath y uno
-sobre un periférico distinto. El coste es una palabra de control más ancha y una
-ROM con campos que cada hardware interpreta de forma distinta. La decisión de
-usar \texttt{enable} como tick compartido evita que el motor avance en cada
-ciclo de 50~MHz, un error que se detectó y corrigió durante la verificación
-del envoltorio.
+un mismo \texttt{control\_gen} ejecuta dos algoritmos distintos sobre el mismo
+datapath. El coste es una palabra de control más ancha y un flag adicional,
+\texttt{borrow}, que se latchea en el envoltorio para hacer visible la última
+comparación. La verificación a nivel de envoltorio permitió además comprobar
+que el residuo se conserva aunque la última microinstrucción escriba el
+cociente en el acumulador.
 
 Las limitaciones son las heredadas del diseño original: aritmética módulo 256
-sin acarreo, un solo puerto en el banco de registros y ausencia de realimentación
-mecánica en el motor (control en lazo abierto). Como trabajo futuro se plantea
-añadir micropaso con los pines MS y un sensor de posición para cerrar el lazo.
+sin acarreo y un solo puerto en el banco de registros. La división por cero se
+define como $Q=0$, $R=A$ para evitar un bucle infinito. Como trabajo futuro se
+plantea una división restauradora con desplazamiento, que reduciría el número
+de microciclos de $O(Q)$ a $O(\log A)$, y la extensión a operandos con signo.
 
 % ============================================================
 \section{Conclusiones}
 \label{sec:conclusiones}
 
 Se cumplió el objetivo: existe una descripción RTL del Datapath 3 y una unidad
-de control microprogramada parametrizable que gobierna tres programas y dos
-hardware distintos, validada con seis bancos autochequeados y llevada a la
-DE10-Standard con salidas STEP/DIR para un NEMA~17. El uso de una ROM pasada
+de control microprogramada parametrizable que gobierna la multiplicación y la
+división, validada con cinco bancos autochequeados y llevada a la
+DE10-Standard con resultados visibles en HEX y LEDR. El uso de una ROM pasada
 como \texttt{generic} hace explícita la diferencia entre control cableado y
-control microprogramado: el algoritmo es datos, no lógica. La verificación a
-nivel de envoltorio demostró además detalles que la simulación aislada no
-revela, como la necesidad de sincronizar el avance del motor con el tick de
-habilitación. El siguiente paso natural es ampliar la familia de
-microprogramas y explorar el micropaso para mejorar la resolución angular.
+control microprogramado: el algoritmo es datos, no lógica. La división mostró
+que una extensión tan pequeña como un flag de préstamo permite añadir una
+operación completa sin rediseñar el camino de datos. El siguiente paso natural
+es mejorar el algoritmo de división y ampliar la familia de microprogramas.
 
 % ============================================================
 \bibliographystyle{splncs04}
@@ -399,10 +510,6 @@ genérico}, label=lst:control]
 \lstinputlisting[caption={datapath3\_rtl.vhd --- camino de datos a nivel RTL},
 label=lst:datapath]
 {../../vhdl/proyecto-final/src/datapath3_rtl.vhd}
-
-\lstinputlisting[caption={motor\_pasos.vhd --- controlador del NEMA 17},
-label=lst:motor]
-{../../vhdl/proyecto-final/src/motor_pasos.vhd}
 
 \lstinputlisting[caption={top\_placa.vhd --- envoltorio de la DE10-Standard},
 label=lst:top]
