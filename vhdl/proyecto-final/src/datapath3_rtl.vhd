@@ -8,8 +8,7 @@
 --
 -- Toda la lógica combinacional se calcula en un único bloque y
 -- los registros se actualizan en un solo proceso síncrono. La
--- interfaz es idéntica a la del datapath original, así que el
--- mismo motor de microcódigo puede gobernar cualquiera de los dos.
+-- interfaz es idéntica a la del datapath original.
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;
