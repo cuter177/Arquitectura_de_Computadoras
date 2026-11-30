@@ -14,7 +14,6 @@ end entity;
 
 architecture tb of tb_top_placa is
     component top_placa is
-        generic (FREC_MOTOR_HZ : natural := 100);
         port (
             clk : in std_logic;
             key : in std_logic_vector(3 downto 0);
@@ -25,11 +24,7 @@ architecture tb of tb_top_placa is
             hex2 : out std_logic_vector(6 downto 0);
             hex3 : out std_logic_vector(6 downto 0);
             hex4 : out std_logic_vector(6 downto 0);
-            hex5 : out std_logic_vector(6 downto 0);
-            step_out : out std_logic;
-            dir_out  : out std_logic;
-            en_out   : out std_logic;
-            ms_out   : out std_logic_vector(2 downto 0)
+            hex5 : out std_logic_vector(6 downto 0)
         );
     end component;
 
@@ -43,26 +38,14 @@ architecture tb of tb_top_placa is
     signal hex3     : std_logic_vector(6 downto 0);
     signal hex4     : std_logic_vector(6 downto 0);
     signal hex5     : std_logic_vector(6 downto 0);
-    signal step_out : std_logic;
-    signal dir_out  : std_logic;
-    signal en_out   : std_logic;
-    signal ms_out   : std_logic_vector(2 downto 0);
 begin
-    dut : top_placa
-        generic map (FREC_MOTOR_HZ => 10_000_000)
-        port map (
-            clk => clk, key => key, sw => sw, ledr => ledr,
-            hex0 => hex0, hex1 => hex1, hex2 => hex2,
-            hex3 => hex3, hex4 => hex4, hex5 => hex5,
-            step_out => step_out, dir_out => dir_out,
-            en_out => en_out, ms_out => ms_out
-        );
+    dut : top_placa port map (
+        clk => clk, key => key, sw => sw, ledr => ledr,
+        hex0 => hex0, hex1 => hex1, hex2 => hex2,
+        hex3 => hex3, hex4 => hex4, hex5 => hex5
+    );
 
     stim : process
-        variable n_motor     : natural := 0;
-        variable contados    : natural := 0;
-        variable anterior    : std_logic := '0';
-
         procedure tick is
         begin
             clk <= '0';
@@ -86,16 +69,6 @@ begin
             key(0) <= '0';
             tick;
             key(0) <= '1';
-            tick;
-        end procedure;
-
-        procedure pulsar_key1 is
-        begin
-            key(1) <= '1';
-            tick;
-            key(1) <= '0';
-            tick;
-            key(1) <= '1';
             tick;
         end procedure;
 
@@ -140,41 +113,6 @@ begin
         esperar_fin;
         comprobar_display("1000000", "0011001");   -- 0, 4
         report "tb_top_placa: popcount en la placa, A5->4" severity note;
-
-        ------------------------------------------------------------------
-        -- Motor NEMA 17: 4 pasos en sentido inverso
-        ------------------------------------------------------------------
-        resetear;
-        sw <= "10" & x"04";          -- 4 pasos
-        pulsar_key1;                  -- invertir sentido
-        pulsar_key0;                  -- arrancar
-        assert dir_out = '1'
-            report "tb_top_placa: DIR no refleja el sentido elegido"
-            severity failure;
-        assert en_out = '0'
-            report "tb_top_placa: ENABLE debe estar a nivel bajo"
-            severity failure;
-        assert ms_out = "000"
-            report "tb_top_placa: se esperaba paso completo (MS=000)"
-            severity failure;
-
-        while ledr(5) = '0' and n_motor < 20000 loop
-            anterior := step_out;
-            tick;
-            if step_out = '1' and anterior = '0' then
-                contados := contados + 1;
-            end if;
-            n_motor := n_motor + 1;
-        end loop;
-        assert ledr(5) = '1'
-            report "tb_top_placa: el motor no terminó"
-            severity failure;
-        assert contados = 4
-            report "tb_top_placa: " & integer'image(contados) &
-                   " pulsos STEP, esperaba 4"
-            severity failure;
-        report "tb_top_placa: motor, 4 pasos y DIR=" &
-               std_logic'image(dir_out) severity note;
 
         report "tb_top_placa: OK" severity note;
         wait;
