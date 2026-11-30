@@ -3,15 +3,15 @@
 --
 -- Conecta el motor de microcódigo genérico con el datapath 3
 -- descrito a nivel RTL, elegido con SW[9:8]:
---   00 = multiplicación shift-add
---   01 = popcount
+--   00 = multiplicación shift-add (A × B)
+--   01 = división entera (A / B, cociente y residuo)
 --   10 = sin uso (reservado)
 --
 -- Controles:
 --   SW[9:8]  modo
---   SW[7:0]  A (shift-add) o x (popcount)
---   KEY0     ejecutar/capturar (en shift-add: 1.ª pulsación A,
---            2.ª pulsación B y arranque)
+--   SW[7:0]  operando A (1.ª pulsación) y B (2.ª pulsación)
+--   KEY0     ejecutar/capturar: 1.ª pulsación captura A,
+--            2.ª captura B y arranca
 --   KEY1     sin uso
 --   KEY3     reset general
 --
@@ -99,7 +99,10 @@ architecture estructural of top_placa is
     signal a_reg         : std_logic_vector(7 downto 0) := (others => '0');
     signal b_reg         : std_logic_vector(7 downto 0) := (others => '0');
     signal resultado_reg : std_logic_vector(7 downto 0) := (others => '0');
+    signal resto_reg     : std_logic_vector(7 downto 0) := (others => '0');
     signal cero_reg      : std_logic := '0';
+    signal borrow_reg    : std_logic := '0';
+    signal borrow_ultimo : std_logic := '0';   -- préstamo de la última resta
 
     signal rst_dp : std_logic;
     signal enable : std_logic;
@@ -149,6 +152,19 @@ begin
         end if;
     end process;
 
+    -- Guardar el préstamo en el instante en que la ALU hace una resta;
+    -- en el fin del programa la ALU ya no está restando.
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if rst_global = '1' then
+                borrow_ultimo <= '0';
+            elsif op_alu = "010" then
+                borrow_ultimo <= borrow;
+            end if;
+        end if;
+    end process;
+
     rst_dp <= '1' when estado = LISTO or estado = ESPERA_B or
                        estado = ARRANQUE
               else '0';
@@ -165,7 +181,9 @@ begin
                 a_reg         <= (others => '0');
                 b_reg         <= (others => '0');
                 resultado_reg <= (others => '0');
+                resto_reg     <= (others => '0');
                 cero_reg      <= '0';
+                borrow_reg    <= '0';
             else
                 case estado is
                     when LISTO =>
@@ -174,8 +192,10 @@ begin
                             a_reg         <= sw(7 downto 0);
                             b_reg         <= (others => '0');
                             resultado_reg <= (others => '0');
+                            resto_reg     <= (others => '0');
                             cero_reg      <= '0';
-                            if sw(9 downto 8) = "00" then
+                            borrow_reg    <= '0';
+                            if sw(9 downto 8) = "00" or sw(9 downto 8) = "01" then
                                 estado <= ESPERA_B;
                             else
                                 estado <= ARRANQUE;
@@ -197,8 +217,10 @@ begin
                         end if;
 
                     when CAPTURA =>
-                        resultado_reg <= dato_out;
+                        resultado_reg <= dato_out;   -- producto o cociente
+                        resto_reg     <= rf1_q;       -- residuo de la división
                         cero_reg      <= cero_dp;
+                        borrow_reg    <= borrow_ultimo;
                         estado        <= FIN;
 
                     when FIN =>
@@ -207,8 +229,10 @@ begin
                             a_reg         <= sw(7 downto 0);
                             b_reg         <= (others => '0');
                             resultado_reg <= (others => '0');
+                            resto_reg     <= (others => '0');
                             cero_reg      <= '0';
-                            if sw(9 downto 8) = "00" then
+                            borrow_reg    <= '0';
+                            if sw(9 downto 8) = "00" or sw(9 downto 8) = "01" then
                                 estado <= ESPERA_B;
                             else
                                 estado <= ARRANQUE;
@@ -233,8 +257,8 @@ begin
                 end case;
             elsif modo_reg = "01" then
                 case to_integer(unsigned(paso)) is
-                    when 33 => ext_data <= x"01";
-                    when 35 => ext_data <= a_reg;
+                    when 33 => ext_data <= a_reg;   -- A = dividendo
+                    when 35 => ext_data <= b_reg;   -- B = divisor
                     when others => null;
                 end case;
             end if;
@@ -243,7 +267,9 @@ begin
 
     modo_visible <= sw(9 downto 8) when estado = LISTO else modo_reg;
     a_mostrado   <= sw(7 downto 0) when estado = LISTO else a_reg;
-    b_mostrado   <= sw(7 downto 0) when estado = ESPERA_B else b_reg;
+    b_mostrado   <= resto_reg when modo_reg = "01" and estado = FIN else
+                    sw(7 downto 0) when estado = ESPERA_B else
+                    b_reg;
 
     ------------------------------------------------------------------
     -- Motor de microcódigo y los dos hardware que gobierna
@@ -279,12 +305,13 @@ begin
         end case;
     end process;
 
-    process (estado, estado_visible, modo_visible, cero_reg)
+    process (estado, estado_visible, modo_visible, cero_reg, borrow_reg)
     begin
         ledr_s <= (others => '0');
         ledr_s(1 downto 0) <= modo_visible;
         ledr_s(3 downto 2) <= estado_visible;
         ledr_s(4) <= cero_reg;
+        ledr_s(8) <= borrow_reg;
         if estado = FIN then
             ledr_s(5) <= '1';
         end if;

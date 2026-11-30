@@ -91,6 +91,15 @@ begin
                 report "tb_top_placa: display resultado incorrecto"
                 severity failure;
         end procedure;
+
+        procedure comprobar_division(constant h5, h4, h3, h2, h1, h0 :
+                                     in std_logic_vector(6 downto 0)) is
+        begin
+            assert hex5 = h5 and hex4 = h4 and hex3 = h3 and
+                  hex2 = h2 and hex1 = h1 and hex0 = h0
+                report "tb_top_placa: displays de la división incorrectos"
+                severity failure;
+        end procedure;
     begin
         ------------------------------------------------------------------
         -- Shift-add 4 x 3 = 12 (0x0C)
@@ -103,6 +112,23 @@ begin
         esperar_fin;
         comprobar_display("1000000", "1000110");   -- 0, C
         report "tb_top_placa: shift-add en la placa, 4x3=12" severity note;
+
+        ------------------------------------------------------------------
+        -- División 13 / 5 = 2, residuo 3
+        ------------------------------------------------------------------
+        resetear;
+        sw <= "01" & x"0D";          -- A = 13
+        pulsar_key0;                  -- captura A -> ESPERA_B
+        sw <= "01" & x"05";          -- B = 5
+        pulsar_key0;                  -- captura B -> ejecuta
+        esperar_fin;
+        comprobar_division("1000000", "0100001",    -- 0, D
+                           "1000000", "0110000",    -- 0, 3 (residuo)
+                           "1000000", "0100100");   -- 0, 2 (cociente)
+        assert ledr(8) = '1'
+            report "tb_top_placa: el préstamo final no se refleja en LEDR[8]"
+            severity failure;
+        report "tb_top_placa: division en la placa, 13/5 = 2 r 3" severity note;
 
         report "tb_top_placa: OK" severity note;
         wait;
