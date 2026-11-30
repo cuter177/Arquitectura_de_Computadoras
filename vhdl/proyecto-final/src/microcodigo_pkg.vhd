@@ -2,13 +2,13 @@
 -- Paquete de microcódigo del proyecto final.
 --
 -- Define el formato de la palabra de control (microinstrucción)
--- y las tablas de los tres programas que ejecuta el motor genérico:
+-- y las tablas de los dos programas que ejecuta el motor genérico:
 --   modo 00 (base 0)   -> multiplicación shift-add
---   modo 10 (base 64)  -> motor paso a paso NEMA 17
+--   modo 01 (base 32)  -> división entera A/B (cociente y residuo)
 --
 -- El mismo tipo de microinstrucción alimenta hardware distinto:
 -- los campos "g_*" son genéricos y los interpreta el periférico
--- activo (en este caso, motor_pasos).
+-- activo (en este caso, el propio datapath 3).
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -155,19 +155,30 @@ package body microcodigo_pkg is
         20 => mk(wr_acc => '1', sel_sup => "10", addr => "011",
                  out_en => '1', fin => '1'),                         -- Acc <- P (fin)
         ------------------------------------------------------------------
-        -- Programa 2 (modo 10): motor NEMA 17, pasos 64..69
-        -- g_wr carga el número de pasos; cada g_en avanza una fase.
-        -- El flag "cero" del motor detiene la secuencia al agotar los pasos.
+        -- Programa 1 (modo 01): división A/B, pasos 32..48
+        -- R1 = R (residuo), R2 = D (divisor), R3 = Q (cociente).
+        -- A = Q*D + R. EXT1: paso 33 -> A, paso 35 -> B.
         ------------------------------------------------------------------
-        64 => mk(g_wr => '1'),                                       -- cargar pasos
-        65 => mk(g_dato => x"00", g_en => '1',
-                 salto_si_cero => '1', dir_cero => 69),              -- fase 0
-        66 => mk(g_dato => x"01", g_en => '1',
-                 salto_si_cero => '1', dir_cero => 69),              -- fase 1
-        67 => mk(g_dato => x"02", g_en => '1',
-                 salto_si_cero => '1', dir_cero => 69),              -- fase 2
-        68 => mk(g_dato => x"03", g_en => '1', salta => '1', dir => 65),-- fase 3
-        69 => mk(out_en => '1', fin => '1'),                         -- fin
+        32 => mk(clr_acc => '1'),                                    -- Acc <- 0
+        33 => mk(wr_acc => '1'),                                     -- Acc <- A (EXT1)
+        34 => mk(wr_rf => '1', addr => "001"),                       -- R1 <- R = A
+        35 => mk(wr_acc => '1'),                                     -- Acc <- B (EXT1)
+        36 => mk(wr_rf => '1', addr => "010"),                       -- R2 <- D = B
+        37 => mk(clr_acc => '1'),                                    -- Acc <- 0
+        38 => mk(wr_rf => '1', addr => "011"),                       -- R3 <- Q = 0
+        39 => mk(wr_acc => '1', sel_sup => "11", op_alu => "010",
+                 addr => "010", salto_si_cero => '1', dir_cero => 48),-- 0-D; si D=0 -> fin
+        40 => mk(wr_acc => '1', sel_sup => "10", addr => "001"),     -- Acc <- R
+        41 => mk(wr_acc => '1', sel_sup => "11", op_alu => "010",
+                 addr => "010", salto_si_borrow => '1', dir_borrow => 48),-- T=R-D; si R<D -> fin
+        42 => mk(wr_rf => '1', addr => "001"),                       -- R1 <- T
+        43 => mk(wr_acc => '1', sel_sup => "10", addr => "011"),     -- Acc <- Q
+        44 => mk(wr_acc => '1', sel_sup => "11", op_alu => "011"),   -- Acc <- Q+1
+        45 => mk(wr_rf => '1', addr => "011", salta => '1', dir => 40),-- R3 <- Q', ir a 40
+        46 => mk(salta => '1', dir => 40),                           -- (no alcanzado)
+        47 => mk(salta => '1', dir => 40),                           -- (no alcanzado)
+        48 => mk(wr_acc => '1', sel_sup => "10", addr => "011",
+                 out_en => '1', fin => '1'),                         -- Acc <- Q (fin)
         -- Cualquier otra dirección: palabra de fin (falla pronto y se ve)
         others => mk(fin => '1')
     );
