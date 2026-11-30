@@ -30,9 +30,11 @@ entity datapath3_rtl is
         sh       : in  std_logic_vector(1 downto 0);
         out_en   : in  std_logic;
         cero     : out std_logic;
+        borrow   : out std_logic;                -- A < B en la resta de la ALU
         dato_out : out std_logic_vector(7 downto 0);
         acc_q    : out std_logic_vector(7 downto 0);
-        rf_dout  : out std_logic_vector(7 downto 0)
+        rf_dout  : out std_logic_vector(7 downto 0);
+        rf1_q    : out std_logic_vector(7 downto 0)  -- contenido de R1 (observación)
     );
 end entity;
 
@@ -78,6 +80,10 @@ begin
     -- Flag de cero sobre el dato que se va a escribir en el acumulador
     cero <= '1' when sh_out = x"00" else '0';
 
+    -- Préstamo de la resta A-B: permite comparar sin reloj ni estado extra.
+    borrow <= '1' when op_alu = "010" and unsigned(acc) < unsigned(rf_out)
+              else '0';
+
     -- Mux superior: dato externo, EXT2 (reservado a 0), banco o shifter
     with sel_sup select mux_sup <=
         ext_data     when "00",
@@ -91,6 +97,7 @@ begin
     -- Salidas de observación para testbenches y capturas
     acc_q   <= acc;
     rf_dout <= rf_out;
+    rf1_q   <= regs(1);
 
     -- Registros: el acumulador y el banco capturan en el mismo flanco
     process (clk)

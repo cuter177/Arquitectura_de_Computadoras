@@ -19,7 +19,8 @@ architecture tb of tb_prog_shift_add is
         generic (PROGRAMA : rom_t := ROM);
         port (
             clk : in std_logic; rst : in std_logic; enable : in std_logic;
-            cero : in std_logic; modo : in std_logic_vector(1 downto 0);
+            cero : in std_logic; borrow : in std_logic;
+            modo : in std_logic_vector(1 downto 0);
             sel_sup : out std_logic_vector(1 downto 0);
             wr_acc : out std_logic; clr_acc : out std_logic;
             addr : out std_logic_vector(2 downto 0); wr_rf : out std_logic;
@@ -41,9 +42,11 @@ architecture tb of tb_prog_shift_add is
             addr : in std_logic_vector(2 downto 0); wr_rf : in std_logic;
             op_alu : in std_logic_vector(2 downto 0); sel_inf : in std_logic;
             sh : in std_logic_vector(1 downto 0); out_en : in std_logic;
-            cero : out std_logic; dato_out : out std_logic_vector(7 downto 0);
+            cero : out std_logic; borrow : out std_logic;
+            dato_out : out std_logic_vector(7 downto 0);
             acc_q : out std_logic_vector(7 downto 0);
-            rf_dout : out std_logic_vector(7 downto 0)
+            rf_dout : out std_logic_vector(7 downto 0);
+            rf1_q : out std_logic_vector(7 downto 0)
         );
     end component;
 
@@ -55,6 +58,8 @@ architecture tb of tb_prog_shift_add is
     signal b_reg    : std_logic_vector(7 downto 0) := (others => '0');
     signal ext_data : std_logic_vector(7 downto 0);
     signal cero     : std_logic;
+    signal borrow   : std_logic;
+    signal rf1_q    : std_logic_vector(7 downto 0);
     signal sel_sup  : std_logic_vector(1 downto 0);
     signal wr_acc   : std_logic;
     signal clr_acc  : std_logic;
@@ -75,7 +80,8 @@ architecture tb of tb_prog_shift_add is
     signal dato_out : std_logic_vector(7 downto 0);
 begin
     u_control : control_gen port map (
-        clk => clk, rst => rst, enable => enable, cero => cero, modo => modo,
+        clk => clk, rst => rst, enable => enable, cero => cero, borrow => borrow,
+        modo => modo,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu, sel_inf => sel_inf,
         sh => sh, out_en => out_en, g_dato => g_dato, g_wr => g_wr, g_en => g_en,
@@ -86,8 +92,8 @@ begin
         clk => clk, rst => rst, ext_data => ext_data,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu, sel_inf => sel_inf,
-        sh => sh, out_en => out_en, cero => cero, dato_out => dato_out,
-        acc_q => acc_q, rf_dout => rf_dout
+        sh => sh, out_en => out_en, cero => cero, borrow => borrow,
+        dato_out => dato_out, acc_q => acc_q, rf_dout => rf_dout, rf1_q => rf1_q
     );
 
     -- EXT1 según el micropaso (idéntico al envoltorio de placa)

@@ -34,11 +34,13 @@ package microcodigo_pkg is
         g_wr    : std_logic;
         g_en    : std_logic;
         -- Control de flujo
-        salta         : std_logic;
-        salto_si_cero : std_logic;
-        dir           : natural range 0 to PROFUNDIDAD_ROM - 1;
-        dir_cero      : natural range 0 to PROFUNDIDAD_ROM - 1;
-        fin           : std_logic;
+        salta          : std_logic;
+        salto_si_cero  : std_logic;
+        dir            : natural range 0 to PROFUNDIDAD_ROM - 1;
+        dir_cero       : natural range 0 to PROFUNDIDAD_ROM - 1;
+        salto_si_borrow: std_logic;
+        dir_borrow     : natural range 0 to PROFUNDIDAD_ROM - 1;
+        fin            : std_logic;
     end record;
 
     type rom_t is array (0 to PROFUNDIDAD_ROM - 1) of micro_inst_t;
@@ -59,11 +61,13 @@ package microcodigo_pkg is
         g_dato        : std_logic_vector(ANCHO_DATO - 1 downto 0) := (others => '0');
         g_wr          : std_logic := '0';
         g_en          : std_logic := '0';
-        salta         : std_logic := '0';
-        salto_si_cero : std_logic := '0';
-        dir           : natural := 0;
-        dir_cero      : natural := 0;
-        fin           : std_logic := '0'
+        salta          : std_logic := '0';
+        salto_si_cero  : std_logic := '0';
+        dir            : natural := 0;
+        dir_cero       : natural := 0;
+        salto_si_borrow: std_logic := '0';
+        dir_borrow     : natural := 0;
+        fin            : std_logic := '0'
     ) return micro_inst_t;
 
     -- Constante diferida: se define en el body, después de mk, para
@@ -86,11 +90,13 @@ package body microcodigo_pkg is
         g_dato        : std_logic_vector(ANCHO_DATO - 1 downto 0) := (others => '0');
         g_wr          : std_logic := '0';
         g_en          : std_logic := '0';
-        salta         : std_logic := '0';
-        salto_si_cero : std_logic := '0';
-        dir           : natural := 0;
-        dir_cero      : natural := 0;
-        fin           : std_logic := '0'
+        salta          : std_logic := '0';
+        salto_si_cero  : std_logic := '0';
+        dir            : natural := 0;
+        dir_cero       : natural := 0;
+        salto_si_borrow: std_logic := '0';
+        dir_borrow     : natural := 0;
+        fin            : std_logic := '0'
     ) return micro_inst_t is
         variable p : micro_inst_t;
     begin
@@ -107,10 +113,12 @@ package body microcodigo_pkg is
         p.g_wr          := g_wr;
         p.g_en          := g_en;
         p.salta         := salta;
-        p.salto_si_cero := salto_si_cero;
-        p.dir           := dir;
-        p.dir_cero      := dir_cero;
-        p.fin           := fin;
+        p.salto_si_cero  := salto_si_cero;
+        p.dir            := dir;
+        p.dir_cero       := dir_cero;
+        p.salto_si_borrow:= salto_si_borrow;
+        p.dir_borrow     := dir_borrow;
+        p.fin            := fin;
         return p;
     end function mk;
 

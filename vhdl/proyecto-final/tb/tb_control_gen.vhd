@@ -24,6 +24,7 @@ architecture tb of tb_control_gen is
             rst     : in  std_logic;
             enable  : in  std_logic;
             cero    : in  std_logic;
+            borrow  : in  std_logic;
             modo    : in  std_logic_vector(1 downto 0);
             sel_sup : out std_logic_vector(1 downto 0);
             wr_acc  : out std_logic;
@@ -47,6 +48,7 @@ architecture tb of tb_control_gen is
     signal rst     : std_logic := '1';
     signal enable  : std_logic := '1';
     signal cero    : std_logic := '1';
+    signal borrow  : std_logic := '0';
     signal modo    : std_logic_vector(1 downto 0) := "00";
     signal sel_sup : std_logic_vector(1 downto 0);
     signal wr_acc  : std_logic;
@@ -72,7 +74,8 @@ architecture tb of tb_control_gen is
     constant SEQ_MOTOR : seq_t := (64, 65, 69);
 begin
     dut : control_gen port map (
-        clk => clk, rst => rst, enable => enable, cero => cero, modo => modo,
+        clk => clk, rst => rst, enable => enable, cero => cero, borrow => borrow,
+        modo => modo,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu,
         sel_inf => sel_inf, sh => sh, out_en => out_en,

@@ -26,7 +26,8 @@ entity control_gen is
         clk      : in  std_logic;
         rst      : in  std_logic;
         enable   : in  std_logic;  -- habilitación (tick); '0' = mantener paso
-        cero     : in  std_logic;  -- flag del hardware activo
+        cero     : in  std_logic;  -- flag de cero del hardware activo
+        borrow   : in  std_logic;  -- flag de préstamo de la resta (A < B)
         modo     : in  std_logic_vector(1 downto 0);
 
         -- Campos de control del datapath 3
@@ -86,6 +87,8 @@ begin
             elsif enable = '1' and palabra.fin = '0' then
                 if palabra.salto_si_cero = '1' and cero = '1' then
                     paso_reg <= to_unsigned(palabra.dir_cero, ANCHO_PASO);
+                elsif palabra.salto_si_borrow = '1' and borrow = '1' then
+                    paso_reg <= to_unsigned(palabra.dir_borrow, ANCHO_PASO);
                 elsif palabra.salta = '1' then
                     paso_reg <= to_unsigned(palabra.dir, ANCHO_PASO);
                 else

@@ -47,7 +47,8 @@ architecture estructural of top_placa is
     component control_gen is
         port (
             clk : in std_logic; rst : in std_logic; enable : in std_logic;
-            cero : in std_logic; modo : in std_logic_vector(1 downto 0);
+            cero : in std_logic; borrow : in std_logic;
+            modo : in std_logic_vector(1 downto 0);
             sel_sup : out std_logic_vector(1 downto 0);
             wr_acc : out std_logic; clr_acc : out std_logic;
             addr : out std_logic_vector(2 downto 0); wr_rf : out std_logic;
@@ -69,9 +70,11 @@ architecture estructural of top_placa is
             addr : in std_logic_vector(2 downto 0); wr_rf : in std_logic;
             op_alu : in std_logic_vector(2 downto 0); sel_inf : in std_logic;
             sh : in std_logic_vector(1 downto 0); out_en : in std_logic;
-            cero : out std_logic; dato_out : out std_logic_vector(7 downto 0);
+            cero : out std_logic; borrow : out std_logic;
+            dato_out : out std_logic_vector(7 downto 0);
             acc_q : out std_logic_vector(7 downto 0);
-            rf_dout : out std_logic_vector(7 downto 0)
+            rf_dout : out std_logic_vector(7 downto 0);
+            rf1_q : out std_logic_vector(7 downto 0)
         );
     end component;
 
@@ -118,6 +121,8 @@ architecture estructural of top_placa is
     signal g_en   : std_logic;
 
     signal cero_dp    : std_logic;
+    signal borrow     : std_logic;
+    signal rf1_q      : std_logic_vector(7 downto 0);
     signal ext_data   : std_logic_vector(7 downto 0);
     signal dato_out   : std_logic_vector(7 downto 0);
 
@@ -245,7 +250,7 @@ begin
     ------------------------------------------------------------------
     u_control : control_gen port map (
         clk => clk, rst => rst_dp, enable => enable, cero => cero_dp,
-        modo => modo_reg,
+        borrow => borrow, modo => modo_reg,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu, sel_inf => sel_inf,
         sh => sh, out_en => out_en,
@@ -257,8 +262,8 @@ begin
         clk => clk, rst => rst_dp, ext_data => ext_data,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu, sel_inf => sel_inf,
-        sh => sh, out_en => out_en, cero => cero_dp, dato_out => dato_out,
-        acc_q => open, rf_dout => open
+        sh => sh, out_en => out_en, cero => cero_dp, borrow => borrow,
+        dato_out => dato_out, acc_q => open, rf_dout => open, rf1_q => rf1_q
     );
 
     ------------------------------------------------------------------

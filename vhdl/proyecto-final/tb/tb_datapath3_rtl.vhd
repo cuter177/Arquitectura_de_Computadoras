@@ -27,9 +27,11 @@ architecture tb of tb_datapath3_rtl is
             sh       : in  std_logic_vector(1 downto 0);
             out_en   : in  std_logic;
             cero     : out std_logic;
+            borrow   : out std_logic;
             dato_out : out std_logic_vector(7 downto 0);
             acc_q    : out std_logic_vector(7 downto 0);
-            rf_dout  : out std_logic_vector(7 downto 0)
+            rf_dout  : out std_logic_vector(7 downto 0);
+            rf1_q    : out std_logic_vector(7 downto 0)
         );
     end component;
 
@@ -46,16 +48,19 @@ architecture tb of tb_datapath3_rtl is
     signal sh       : std_logic_vector(1 downto 0) := "00";
     signal out_en   : std_logic := '0';
     signal cero     : std_logic;
+    signal borrow   : std_logic;
     signal dato_out : std_logic_vector(7 downto 0);
     signal acc_q    : std_logic_vector(7 downto 0);
     signal rf_dout  : std_logic_vector(7 downto 0);
+    signal rf1_q    : std_logic_vector(7 downto 0);
 begin
     dut : datapath3_rtl port map (
         clk => clk, rst => rst, ext_data => ext_data,
         sel_sup => sel_sup, wr_acc => wr_acc, clr_acc => clr_acc,
         addr => addr, wr_rf => wr_rf, op_alu => op_alu,
         sel_inf => sel_inf, sh => sh, out_en => out_en,
-        cero => cero, dato_out => dato_out, acc_q => acc_q, rf_dout => rf_dout
+        cero => cero, borrow => borrow, dato_out => dato_out,
+        acc_q => acc_q, rf_dout => rf_dout, rf1_q => rf1_q
     );
 
     stim : process
@@ -142,6 +147,34 @@ begin
         comprobar("clear", acc_q, x"00");
         assert cero = '1' report "tb_datapath3_rtl: cero con acc=0" severity failure;
         clr_acc <= '0';
+
+        -- Préstamo de la resta: se observa ANTES del flanco, igual que
+        -- lo hace la unidad de control. 5 - 5 no presta; 3 - 5 sí.
+        ext_data <= x"05";
+        sel_sup  <= "00";
+        wr_acc   <= '1';
+        tick;                                   -- Acc = 5
+        op_alu  <= "010";
+        sel_sup <= "11";
+        addr    <= "001";                       -- R1 = 5
+        wr_acc  <= '0';
+        wait for 1 ns;
+        assert borrow = '0'
+            report "tb_datapath3_rtl: borrow con 5-5" severity failure;
+        ext_data <= x"03";
+        sel_sup  <= "00";
+        wr_acc   <= '1';
+        tick;                                   -- Acc = 3
+        sel_sup  <= "11";
+        addr     <= "001";
+        wait for 1 ns;
+        assert borrow = '1'
+            report "tb_datapath3_rtl: falta borrow con 3-5" severity failure;
+        tick;
+        wr_acc <= '0';
+
+        -- Observación directa de R1
+        comprobar("rf1_q", rf1_q, x"05");
 
         -- Buffer de salida: habilitado muestra el acumulador; si no, 'Z'
         ext_data <= x"7A";
