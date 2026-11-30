@@ -7,9 +7,8 @@
 -- (secuencial, salto incondicional o salto si el flag "cero").
 --
 -- La diferencia está en la generidad: la ROM se pasa como
--- parámetro genérico (PROGRAMA), de modo que el mismo motor
--- puede gobernar el datapath 3 o el motor paso a paso con solo
--- cambiar la tabla. La palabra incluye campos genéricos g_*.
+-- parámetro genérico (PROGRAMA), de modo que el mismo secuenciador
+-- puede ejecutar programas distintos con solo cambiar la tabla.
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;

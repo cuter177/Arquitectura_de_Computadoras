@@ -1,9 +1,7 @@
 -- ============================================================
 -- Testbench del envoltorio de placa.
--- Comprueba los tres programas a través de los controles reales
--- (KEY0/KEY1/SW) y observa los displays, los LEDs y las salidas
--- STEP/DIR. El tick del motor se acelera con un genérico para que
--- la simulación termine en microsegundos.
+-- Comprueba los dos programas a través de los controles reales
+-- (KEY0/SW) y observa los displays y los LEDs.
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;

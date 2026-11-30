@@ -2,13 +2,12 @@
 -- Paquete de microcódigo del proyecto final.
 --
 -- Define el formato de la palabra de control (microinstrucción)
--- y las tablas de los dos programas que ejecuta el motor genérico:
+-- y las tablas de los dos programas que ejecuta el secuenciador:
 --   modo 00 (base 0)   -> multiplicación shift-add
 --   modo 01 (base 32)  -> división entera A/B (cociente y residuo)
 --
--- El mismo tipo de microinstrucción alimenta hardware distinto:
--- los campos "g_*" son genéricos y los interpreta el periférico
--- activo (en este caso, el propio datapath 3).
+-- Los campos "g_*" permanecen en el formato por generidad, aunque
+-- en este proyecto no se conectan a ningún periférico externo.
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;

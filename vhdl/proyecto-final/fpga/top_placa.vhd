@@ -1,7 +1,7 @@
 -- ============================================================
 -- Envoltorio de placa del proyecto final (DE10-Standard).
 --
--- Conecta el motor de microcódigo genérico con el datapath 3
+-- Conecta la unidad de control genérica con el datapath 3
 -- descrito a nivel RTL, elegido con SW[9:8]:
 --   00 = multiplicación shift-add (A × B)
 --   01 = división entera (A / B, cociente y residuo)
@@ -16,13 +16,11 @@
 --   KEY3     reset general
 --
 -- Salidas:
---   HEX5:4  operando A / x / pasos programados
---   HEX3:2  operando B / pasos restantes
---   HEX1:0  resultado
+--   HEX5:4  operando A
+--   HEX3:2  operando B / residuo de la división
+--   HEX1:0  resultado (producto o cociente)
 --   LEDR    1:0 modo, 3:2 estado, 4 cero, 5 fin, 6 ocupado,
---           7 espera B, 8 sentido; en modo motor, 3:0 = fases
---   GPIO    STEP (GPIO_0[0]), DIR (GPIO_0[1]), EN (GPIO_0[2]),
---           MS0..MS2 (GPIO_0[3..5]) para el driver A4988/DRV8825
+--           7 espera B, 8 préstamo de la última resta
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -272,7 +270,7 @@ begin
                     b_reg;
 
     ------------------------------------------------------------------
-    -- Motor de microcódigo y los dos hardware que gobierna
+    -- Unidad de control genérica y camino de datos
     ------------------------------------------------------------------
     u_control : control_gen port map (
         clk => clk, rst => rst_dp, enable => enable, cero => cero_dp,

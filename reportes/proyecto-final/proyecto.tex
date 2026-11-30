@@ -50,7 +50,7 @@ Benemérita Universidad Autónoma de Puebla, Puebla, México\\
 \begin{abstract}
 Resumen. Se presenta una implementación de nivel RTL del Datapath 3 gobernada
 por una unidad de control microprogramada parametrizable: la ROM de
-microinstrucciones se pasa como parámetro genérico, de modo que el mismo motor
+microinstrucciones se pasa como parámetro genérico, de modo que el mismo secuenciador
 ejecuta distintos algoritmos. Se validan dos programas en GHDL: multiplicación
 \emph{shift--add} y división entera con cociente y residuo, ambos sobre el
 mismo camino de datos y con resultados visibles en la DE10-Standard. Los cinco
@@ -114,7 +114,7 @@ datapath (\texttt{sel\_sup}, \texttt{wr\_acc}, \texttt{clr\_acc},
 \texttt{addr}, \texttt{wr\_rf}, \texttt{op\_alu}, \texttt{sel\_inf},
 \texttt{sh}, \texttt{out\_en}) son idénticos a los de la asignatura. Los campos
 genéricos (\texttt{g\_dato}, \texttt{g\_wr}, \texttt{g\_en}) permanecen en el
-formato para conservar la generidad del motor, aunque en el proyecto final no
+formato para conservar la generidad del secuenciador, aunque en el proyecto final no
 se conecta ningún periférico externo. El tercer grupo controla el flujo:
 \texttt{salta}, \texttt{salto\_si\_cero}, \texttt{dir}, \texttt{dir\_cero},
 \texttt{salto\_si\_borrow}, \texttt{dir\_borrow} y \texttt{fin}. Las dos
@@ -245,7 +245,7 @@ Paso & Operación & SS & WA & CA & Dir & WR & Op & SI & Sh & OE & Salto/Fin \\
 La Tabla~\ref{tab:senales} enumera las señales que el control envía al camino
 de datos y las que recibe de él. Los campos genéricos de la microinstrucción
 no se conectan en esta versión, pero permanecen en el formato para permitir
-sustituir el periférico sin cambiar el motor de microcódigo.
+sustituir el periférico sin cambiar el secuenciador.
 
 \begin{table}[t]
 \centering

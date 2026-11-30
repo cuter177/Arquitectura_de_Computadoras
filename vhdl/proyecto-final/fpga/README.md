@@ -1,6 +1,6 @@
 # Proyecto final en la DE10-Standard
 
-Pone en la placa el mismo motor de microcódigo genérico con dos programas:
+Pone en la placa una unidad de control microprogramada genérica con dos programas:
 multiplicación **shift-add** y **división entera**, ambos ejecutados sobre el
 datapath 3 descrito a nivel RTL. Todo se elige con `SW[9:8]`.
 
@@ -71,8 +71,6 @@ empezar de cero).
 - En ambos modos HEX5:4 = A y, durante la captura, HEX3:2 = B. Al terminar una
   división, HEX3:2 pasa a mostrar el residuo y HEX1:0 el cociente: se cumple
   `A = cociente × B + residuo` (13 = 2×5 + 3).
-- La secuencia de fases es de **dos fases activas** (más par que una sola):
-  adelante `0011 → 0110 → 1100 → 1001`, atrás la inversa.
 
 ## Lo que no se ve
 
@@ -94,8 +92,7 @@ tb_top_placa` y abre el VCD con `scripts/vhdl-wave`.
 
 1. **Abrir**: doble clic en `top_placa.qpf`.
 2. **Compilar**: `Processing → Start Compilation` (`Ctrl+L`). Revisa
-   `Flow Summary` y que no haya *Ignored assignments* sobre `step_out`,
-   `dir_out`, `en_out` ni `ms_out`.
+   `Flow Summary` y que no haya *Ignored assignments*.
 3. **Programar**: `Tools → Programmer` → `Hardware Setup…` (USB-Blaster II),
    `Add File…` → `output_files/top_placa.sof`, marcar **Program/Configure** y
    `Start`.

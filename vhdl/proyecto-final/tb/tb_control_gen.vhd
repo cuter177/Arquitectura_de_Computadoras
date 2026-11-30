@@ -1,8 +1,8 @@
 -- ============================================================
--- Testbench del motor de microcódigo genérico.
--- Comprueba, para los tres programas, la secuencia de pasos y
--- los saltos condicionales por el flag "cero", además de la
--- habilitación "enable" y las salidas genéricas del motor.
+-- Testbench del secuenciador microprogramado genérico.
+-- Comprueba, para los dos programas, la secuencia de pasos y los
+-- saltos condicionales por los flags "cero" y "borrow", además de
+-- la habilitación "enable" y las salidas de control.
 -- ============================================================
 library ieee;
 use ieee.std_logic_1164.all;
